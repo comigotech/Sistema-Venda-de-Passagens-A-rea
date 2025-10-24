@@ -1,0 +1,117 @@
+// Schema do Prisma para o sistema RennerFly
+// Sistema de vendas de passagens aéreas
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Tabela de Usuários (para autenticação e relacionamento com passagens)
+model User {
+  id        String    @id @default(uuid())
+  email     String    @unique
+  password  String
+  name      String
+  cpf       String    @unique
+  phone     String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at") // Soft delete
+
+  // Relacionamento: Um usuário pode comprar várias passagens
+  tickets Ticket[]
+
+  @@map("users")
+}
+
+// Tabela de Companhias Aéreas
+model Airline {
+  id        String    @id @default(uuid())
+  name      String
+  code      String    @unique // Ex: "LATAM", "GOL", "AZUL"
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at") // Soft delete
+
+  // Relacionamento: Uma companhia aérea tem vários voos
+  flights Flight[]
+
+  @@map("airlines")
+}
+
+// Tabela de Voos
+model Flight {
+  id             String        @id @default(uuid())
+  flightNumber   String        @unique @map("flight_number") // Ex: "LA3090"
+  airlineId      String        @map("airline_id")
+  origin         String // Cidade de origem
+  destination    String // Cidade de destino
+  departureTime  DateTime      @map("departure_time")
+  arrivalTime    DateTime      @map("arrival_time")
+  availableSeats Int           @map("available_seats")
+  priceEconomic  Float         @map("price_economic") // Preço classe econômica
+  priceExecutive Float         @map("price_executive") // Preço classe executiva
+  status         FlightStatus  @default(SCHEDULED)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  deletedAt      DateTime?     @map("deleted_at") // Soft delete
+
+  // Relacionamentos
+  airline Airline  @relation(fields: [airlineId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@map("flights")
+}
+
+// Enum para status do voo
+enum FlightStatus {
+  SCHEDULED // Agendado
+  BOARDING // Embarcando
+  DEPARTED // Partiu
+  ARRIVED // Chegou
+  CANCELLED // Cancelado
+  DELAYED // Atrasado
+}
+
+// Tabela de Passagens (Tickets)
+model Ticket {
+  id            String        @id @default(uuid())
+  flightId      String        @map("flight_id")
+  userId        String        @map("user_id")
+  passengerName String        @map("passenger_name")
+  passengerCpf  String        @map("passenger_cpf")
+  seatNumber    String        @map("seat_number") // Ex: "12A"
+  class         TicketClass
+  price         Float // Preço pago pela passagem
+  status        TicketStatus  @default(CONFIRMED)
+  purchaseDate  DateTime      @default(now()) @map("purchase_date")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  deletedAt     DateTime?     @map("deleted_at") // Soft delete
+
+  // Relacionamentos
+  flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([flightId, seatNumber]) // Não pode ter dois tickets para o mesmo assento no mesmo voo
+  @@map("tickets")
+}
+
+// Enum para classe da passagem
+enum TicketClass {
+  ECONOMIC
+  EXECUTIVE
+}
+
+// Enum para status da passagem
+enum TicketStatus {
+  CONFIRMED // Confirmada
+  CANCELLED // Cancelada
+  CHECKED_IN // Check-in realizado
+  BOARDED // Embarcado
+  COMPLETED // Viagem concluída
+}
